@@ -31,11 +31,13 @@ public final class ServerEvents {
     @SubscribeEvent
     public static void onServerStarting(ServerStartingEvent event) {
         AuthService.onServerStarting(event.getServer());
+        ClanService.onServerStarting(event.getServer());
     }
 
     @SubscribeEvent
     public static void onServerStopped(ServerStoppedEvent event) {
         AuthService.onServerStopped();
+        ClanService.onServerStopped();
     }
 
     @SubscribeEvent
@@ -45,6 +47,7 @@ public final class ServerEvents {
 
     @SubscribeEvent
     public static void onLeave(PlayerEvent.PlayerLoggedOutEvent event) {
+        if (event.getEntity() instanceof ServerPlayer sp) ClanService.onLeave(sp);
         AuthService.onLeave(event.getEntity().getUUID());
     }
 

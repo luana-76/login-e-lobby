@@ -1,0 +1,17 @@
+{
+  "criteria": {
+    "c": {
+      "trigger": "minecraft:entity_hurt_player",
+      "conditions": {
+        "damage": {
+          "source_entity": {
+            "type": "#zs:zumbis"
+          }
+        }
+      }
+    }
+  },
+  "rewards": {
+    "function": "zs:infeccao/chance"
+  }
+}

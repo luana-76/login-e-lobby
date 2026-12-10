@@ -25,9 +25,23 @@ public final class NetworkSetup {
                 ClientPayloadHandler.handleState(payload, ctx);
             }
         });
+        registrar.playToClient(RankingPayload.TYPE, RankingPayload.CODEC, (payload, ctx) -> {
+            if (FMLEnvironment.dist.isClient()) {
+                ClientPayloadHandler.handleRanking(payload, ctx);
+            }
+        });
+        registrar.playToClient(ClanStatePayload.TYPE, ClanStatePayload.CODEC, (payload, ctx) -> {
+            if (FMLEnvironment.dist.isClient()) {
+                ClientPayloadHandler.handleClan(payload, ctx);
+            }
+        });
+        registrar.playToServer(ClanActionPayload.TYPE, ClanActionPayload.CODEC, ServerPayloadHandler::handleClanAction);
+        registrar.playToServer(RankingRequestPayload.TYPE, RankingRequestPayload.CODEC, ServerPayloadHandler::handleRankingRequest);
         registrar.playToServer(AuthSubmitPayload.TYPE, AuthSubmitPayload.CODEC, ServerPayloadHandler::handleSubmit);
         registrar.playToServer(TeamChoosePayload.TYPE, TeamChoosePayload.CODEC, ServerPayloadHandler::handleTeam);
         registrar.playToServer(ShopClaimPayload.TYPE, ShopClaimPayload.CODEC, ServerPayloadHandler::handleShopClaim);
+        registrar.playToServer(OpenInventoryPayload.TYPE, OpenInventoryPayload.CODEC, ServerPayloadHandler::handleOpenInventory);
+        registrar.playToServer(ShopEquipPayload.TYPE, ShopEquipPayload.CODEC, ServerPayloadHandler::handleShopEquip);
     }
 
     private NetworkSetup() {}

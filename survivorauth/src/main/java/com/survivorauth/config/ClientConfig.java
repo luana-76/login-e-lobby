@@ -14,7 +14,12 @@ public final class ClientConfig {
     public static final ModConfigSpec.BooleanValue SCANLINES;
     public static final ModConfigSpec.BooleanValue VIGNETTE;
     public static final ModConfigSpec.BooleanValue FLICKER;
+    public static final ModConfigSpec.BooleanValue APOCALYPSE;
     public static final ModConfigSpec.BooleanValue SHOW_MENU;
+    public static final ModConfigSpec.BooleanValue CUSTOM_INVENTORY;
+    public static final ModConfigSpec.BooleanValue SHOW_PLAYER;
+    public static final ModConfigSpec.ConfigValue<String> DISCORD_URL;
+    public static final ModConfigSpec.ConfigValue<String> SUPPORT_URL;
 
     static {
         ModConfigSpec.Builder b = new ModConfigSpec.Builder();
@@ -32,18 +37,31 @@ public final class ClientConfig {
 
         b.comment("Efeitos.").push("effects");
         BACKGROUND_DARKNESS = b.comment("Escurecimento sobre a imagem de fundo (0 = nenhum, 1 = preto).")
-                .defineInRange("backgroundDarkness", 0.55D, 0.0D, 1.0D);
+                .defineInRange("backgroundDarkness", 0.35D, 0.0D, 1.0D);
         SCANLINES = b.comment("Linhas de varredura estilo monitor antigo.")
                 .define("scanlines", true);
         VIGNETTE = b.comment("Escurecer as bordas da tela.")
                 .define("vignette", true);
         FLICKER = b.comment("Título pulsando levemente.")
                 .define("flicker", true);
+        APOCALYPSE = b.comment("Efeitos de fim de mundo no fundo: névoa, cinzas, brasas, relâmpago e granulado.")
+                .define("apocalypse", true);
         b.pop();
 
         b.comment("Menu inicial.").push("menu");
         SHOW_MENU = b.comment("Mostrar o menu inicial (abas, cartões, seu personagem) depois do login.")
                 .define("showMenuAfterLogin", true);
+        SHOW_PLAYER = b.comment("Mostrar o boneco do jogador na aba INÍCIO do lobby, à direita dos cartões.")
+                .define("showCharacterOnHome", true);
+        DISCORD_URL = b.comment("Link do convite do Discord (aba SERVIÇOS). Vazio = botão desativado. Precisa começar com https://")
+                .define("discordUrl", "");
+        SUPPORT_URL = b.comment("Link do suporte (site, formulário ou convite). Vazio = botão desativado. Precisa começar com https://")
+                .define("supportUrl", "");
+        b.pop();
+
+        b.comment("Inventario.").push("inventory");
+        CUSTOM_INVENTORY = b.comment("Substituir o inventario padrao pelo inventario de sobrevivencia (equipamento, bolsos das pecas, chao).")
+                .define("customInventory", true);
         b.pop();
 
         SPEC = b.build();

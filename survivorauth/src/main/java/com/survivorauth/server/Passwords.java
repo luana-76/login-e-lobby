@@ -30,6 +30,16 @@ public final class Passwords {
         return MessageDigest.isEqual(expected, actual); // comparação em tempo constante
     }
 
+    private static final class Dummy {
+        static final AccountStore.Account ACCOUNT = create("dummy-password", 210_000);
+    }
+
+    /** Gasta o mesmo tempo de uma verificação real quando o usuário não existe (não revela quais usuários existem). */
+    public static boolean verifyDummy(String password) {
+        verify(password, Dummy.ACCOUNT);
+        return false;
+    }
+
     private static byte[] pbkdf2(String password, byte[] salt, int iterations) {
         try {
             PBEKeySpec spec = new PBEKeySpec(password.toCharArray(), salt, iterations, 256);

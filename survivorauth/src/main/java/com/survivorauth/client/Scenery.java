@@ -4,6 +4,9 @@ import java.io.InputStream;
 
 import com.mojang.blaze3d.platform.NativeImage;
 
+import org.joml.Matrix4f;
+import org.joml.Vector4f;
+
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.resources.ResourceLocation;
@@ -25,13 +28,39 @@ final class Scenery {
         }
     }
 
+    /**
+     * enableScissor que respeita a escala/posição atual da pose. No 1.21.1 o GuiGraphics.enableScissor ignora a pose
+     * (usa as coordenadas cruas da GUI), então dentro de um pose.scale() o recorte saía deslocado e cortava a arte,
+     * os painéis e o boneco. Aqui os cantos são convertidos pela matriz da pose antes de recortar.
+     */
+    static void scissor(GuiGraphics g, int x0, int y0, int x1, int y1) {
+        Matrix4f m = g.pose().last().pose();
+        Vector4f a = m.transform(new Vector4f(x0, y0, 0f, 1f));
+        Vector4f b = m.transform(new Vector4f(x1, y1, 0f, 1f));
+        g.enableScissor((int) Math.floor(Math.min(a.x, b.x)), (int) Math.floor(Math.min(a.y, b.y)),
+                (int) Math.ceil(Math.max(a.x, b.x)), (int) Math.ceil(Math.max(a.y, b.y)));
+    }
+
     /** Desenha a imagem cobrindo o retângulo inteiro, sem distorcer (corta o que sobra). */
     static void drawCover(GuiGraphics g, Tex t, int x, int y, int w, int h) {
         float scale = Math.max((float) w / t.w(), (float) h / t.h());
         int dw = Math.round(t.w() * scale);
         int dh = Math.round(t.h() * scale);
-        g.enableScissor(x, y, x + w, y + h);
+        scissor(g, x, y, x + w, y + h);
         g.blit(t.loc(), x + (w - dw) / 2, y + (h - dh) / 2, dw, dh, 0f, 0f, t.w(), t.h(), t.w(), t.h());
+        g.disableScissor();
+    }
+
+    /**
+     * Como drawCover, mas com âncora: ax/ay = 0 alinha a imagem à esquerda/topo, 1 à direita/base
+     * (o que sobra do corte sai do lado oposto).
+     */
+    static void drawCoverAnchored(GuiGraphics g, Tex t, int x, int y, int w, int h, float ax, float ay) {
+        float scale = Math.max((float) w / t.w(), (float) h / t.h());
+        int dw = Math.round(t.w() * scale);
+        int dh = Math.round(t.h() * scale);
+        scissor(g, x, y, x + w, y + h);
+        g.blit(t.loc(), x + Math.round((w - dw) * ax), y + Math.round((h - dh) * ay), dw, dh, 0f, 0f, t.w(), t.h(), t.w(), t.h());
         g.disableScissor();
     }
 

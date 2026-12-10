@@ -1,0 +1,20 @@
+{
+  "criteria": {
+    "c": {
+      "trigger": "minecraft:consume_item",
+      "conditions": {
+        "item": {
+          "items": [
+            "minecraft:potion"
+          ],
+          "components": {
+            "minecraft:custom_data": "{zs_item:\"soro\"}"
+          }
+        }
+      }
+    }
+  },
+  "rewards": {
+    "function": "zs:saude/usar_soro"
+  }
+}

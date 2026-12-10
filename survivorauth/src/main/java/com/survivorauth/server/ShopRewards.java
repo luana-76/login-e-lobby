@@ -35,6 +35,50 @@ public final class ShopRewards {
         player.displayClientMessage(Component.translatable("survivorauth.shop.granted", item.getDescription()), true);
     }
 
+    /**
+     * Veste ou tira uma peça (aba INVENTÁRIO). Ao vestir, usa a peça que o jogador já carrega; se não tiver,
+     * entrega uma nova (mesma regra de grant: precisa de "shopGrantsEnabled"). A peça que estava no espaço
+     * volta para a mochila (ou cai no chão se estiver cheia).
+     */
+    public static void equip(ServerPlayer player, String shopId, boolean equip) {
+        ArmorItem item = ModItems.byShopId(shopId);
+        if (item == null) return;                 // só roupas do mod
+        EquipmentSlot slot = item.getEquipmentSlot();
+        ItemStack worn = player.getItemBySlot(slot);
+
+        if (!equip) {
+            if (!worn.is(item)) return;
+            player.setItemSlot(slot, ItemStack.EMPTY);
+            giveBack(player, worn);
+            return;
+        }
+        if (worn.is(item)) return;                // já está vestida
+
+        ItemStack toWear = takeFromInventory(player, item);
+        if (toWear.isEmpty()) {
+            if (!ServerConfig.SHOP_GRANTS_ENABLED.get()) return;
+            toWear = new ItemStack(item);
+        }
+        player.setItemSlot(slot, toWear);
+        if (!worn.isEmpty()) giveBack(player, worn);
+    }
+
+    private static ItemStack takeFromInventory(ServerPlayer player, ArmorItem item) {
+        var inv = player.getInventory();
+        for (int i = 0; i < inv.items.size(); i++) {
+            ItemStack s = inv.items.get(i);
+            if (s.is(item)) {
+                inv.items.set(i, ItemStack.EMPTY);
+                return s;
+            }
+        }
+        return ItemStack.EMPTY;
+    }
+
+    private static void giveBack(ServerPlayer player, ItemStack stack) {
+        if (!player.getInventory().add(stack)) player.drop(stack, false);
+    }
+
     private static boolean carrying(ServerPlayer player, ArmorItem item) {
         var inv = player.getInventory();
         for (ItemStack s : inv.items) if (s.is(item)) return true;

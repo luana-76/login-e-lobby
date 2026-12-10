@@ -1,0 +1,31 @@
+[
+  {
+    "function": "minecraft:set_name",
+    "name": {
+      "text": "Curativo",
+      "color": "red",
+      "italic": false
+    }
+  },
+  {
+    "function": "minecraft:set_lore",
+    "lore": [
+      {
+        "text": "Clique direito para estancar o sangramento",
+        "color": "gray",
+        "italic": false
+      }
+    ],
+    "mode": "replace_all"
+  },
+  {
+    "function": "minecraft:set_custom_data",
+    "tag": "{zs_curativo:1b}"
+  },
+  {
+    "function": "minecraft:set_components",
+    "components": {
+      "minecraft:custom_model_data": 1
+    }
+  }
+]

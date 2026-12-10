@@ -1,0 +1,43 @@
+{
+  "providers": [
+    {
+      "type": "space",
+      "advances": {
+        " ": 4
+      }
+    },
+    {
+      "type": "bitmap",
+      "file": "zs:font/icones.png",
+      "ascent": 8,
+      "height": 9,
+      "chars": [
+        "\ue000\ue001\ue002\ue003\ue004\ue005\ue006\ue007\ue008"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "zs:font/icones.png",
+      "ascent": -49,
+      "height": 9,
+      "chars": [
+        "\ue100\ue101\ue102\ue103\ue104\ue105\ue106\ue107\ue108"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "zs:font/hud.png",
+      "ascent": 8,
+      "height": 9,
+      "chars": [
+        "\ue200\ue201\ue202\ue203\ue204",
+        "\ue210\ue211\ue212\ue213\ue214",
+        "\ue220\ue221\ue222\ue223\ue224",
+        "\ue230\ue231\ue232\ue233\ue234",
+        "\ue240\ue241\ue242\ue243\ue244",
+        "\ue250\ue251\ue252\ue253\ue254",
+        "\ue260\ue261\ue262\ue263\ue264"
+      ]
+    }
+  ]
+}

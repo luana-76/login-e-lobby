@@ -2,6 +2,7 @@ package com.survivorauth;
 
 import com.survivorauth.config.ClientConfig;
 import com.survivorauth.config.ServerConfig;
+import com.survivorauth.inv.InvRegistry;
 import com.survivorauth.item.ModArmorMaterials;
 import com.survivorauth.item.ModItems;
 import com.survivorauth.net.NetworkSetup;
@@ -25,6 +26,8 @@ public class SurvivorAuth {
         ModArmorMaterials.MATERIALS.register(modBus);
         ModItems.ITEMS.register(modBus);
         modBus.addListener(ModItems::addToCreativeTab);
+
+        InvRegistry.register(modBus);
 
         modBus.addListener(NetworkSetup::register);
     }

@@ -11,6 +11,7 @@ import com.survivorauth.SurvivorAuth;
 import com.survivorauth.config.ClientConfig;
 import com.survivorauth.net.AuthState;
 import com.survivorauth.net.AuthSubmitPayload;
+import com.survivorauth.net.Credentials;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
@@ -58,10 +59,13 @@ public class LoginScreen extends Screen {
     private boolean busy;
     private boolean showPassword;
     private Component status = Component.empty();
+    private String keepUser = "";
     private String keepPass = "";
     private String keepConfirm = "";
+    private boolean tight; // janela baixa: layout mais compacto
 
     // widgets
+    private EditBox userBox;
     private EditBox passBox;
     private EditBox confirmBox;
     private DayButton mainBtn;
@@ -69,7 +73,7 @@ public class LoginScreen extends Screen {
 
     // layout (calculado em init)
     private int colW, x0, fieldW;
-    private int titleY, titleH, accentY, subY, idY, l1Y, f1Y, l2Y, f2Y, showY, statusY, mainY, leaveY;
+    private int titleY, titleH, accentY, subY, idY, l0Y, f0Y, l1Y, f1Y, l2Y, f2Y, showY, statusY, mainY, leaveY;
     private float titleScale;
 
     // tema
@@ -139,6 +143,7 @@ public class LoginScreen extends Screen {
 
     @Override
     protected void init() {
+        if (userBox != null) keepUser = userBox.getValue();
         if (passBox != null) keepPass = passBox.getValue();
         if (confirmBox != null) keepConfirm = confirmBox.getValue();
 
@@ -150,39 +155,47 @@ public class LoginScreen extends Screen {
 
         // título: escala para caber na coluna
         int tw = Math.max(1, font.width(Component.translatable("survivorauth.title")));
-        titleScale = Math.max(1.5f, Math.min(3f, fieldW / (float) tw));
-        titleH = logoTex != null ? 34 : Math.round(9 * titleScale);
+        tight = height < 330;
+        titleScale = Math.max(1.5f, Math.min(tight ? 2f : 3f, fieldW / (float) tw));
+        titleH = logoTex != null ? (tight ? 24 : 34) : Math.round(9 * titleScale);
 
-        // posições relativas ao topo do bloco
+        // posições relativas ao topo do bloco (em janela baixa some a linha de ID e os espaços encolhem)
         int c = 0;
-        titleY = c;                 c += titleH + 8;
-        accentY = c;                c += 2 + 12;
-        subY = c;                   c += 9 + 5;
-        idY = c;                    c += 9 + 22;
+        titleY = c;                 c += titleH + (tight ? 4 : 8);
+        accentY = c;                c += 2 + (tight ? 8 : 12);
+        subY = c;                   c += 9 + (tight ? 3 : 5);
+        idY = c;                    c += tight ? 6 : 9 + 14;
+        l0Y = c;                    c += 11;
+        f0Y = c;                    c += FIELD_H + 8;
         l1Y = c;                    c += 11;
         f1Y = c;                    c += FIELD_H;
         if (registerMode) {
-            c += 14;
+            c += 8;
             l2Y = c;                c += 11;
             f2Y = c;                c += FIELD_H;
         }
-        showY = c + 6;              c += 6 + 12;
-        statusY = c + 6;            c += 6 + 20;
-        mainY = c + 8;              c += 8 + 22;
-        leaveY = c + 8;             c += 8 + 14;
+        showY = c + (tight ? 4 : 6);    c += (tight ? 4 : 6) + 12;
+        statusY = c + (tight ? 2 : 6);  c += (tight ? 2 : 6) + 20;
+        mainY = c + (tight ? 6 : 8);    c += (tight ? 6 : 8) + 22;
+        leaveY = c + (tight ? 4 : 8);   c += (tight ? 4 : 8) + 14;
 
-        int top = Math.max(14, (height - c) / 2);
-        titleY += top; accentY += top; subY += top; idY += top; l1Y += top; f1Y += top;
+        int top = Math.max(tight ? 8 : 14, (height - c) / 2);
+        titleY += top; accentY += top; subY += top; idY += top; l0Y += top; f0Y += top; l1Y += top; f1Y += top;
         l2Y += registerMode ? top : 0; f2Y += registerMode ? top : 0;
         showY += top; statusY += top; mainY += top; leaveY += top;
 
-        passBox = newBox(f1Y, "survivorauth.label.password", "survivorauth.hint.password");
+        userBox = newBox(f0Y, "survivorauth.label.username", "survivorauth.hint.username", false);
+        userBox.setValue(keepUser);
+        userBox.setResponder(s -> keepUser = s);
+        addRenderableWidget(userBox);
+
+        passBox = newBox(f1Y, "survivorauth.label.password", "survivorauth.hint.password", true);
         passBox.setValue(keepPass);
         passBox.setResponder(s -> keepPass = s);
         addRenderableWidget(passBox);
 
         if (registerMode) {
-            confirmBox = newBox(f2Y, "survivorauth.label.confirm", "survivorauth.hint.confirm");
+            confirmBox = newBox(f2Y, "survivorauth.label.confirm", "survivorauth.hint.confirm", true);
             confirmBox.setValue(keepConfirm);
             confirmBox.setResponder(s -> keepConfirm = s);
             addRenderableWidget(confirmBox);
@@ -196,18 +209,18 @@ public class LoginScreen extends Screen {
         addRenderableWidget(new DayButton(x0, leaveY, fieldW, 14,
                 Component.translatable("survivorauth.button.leave"), STYLE_TEXT, this::leave));
 
-        setInitialFocus(passBox);
+        setInitialFocus(keepUser.isEmpty() ? userBox : passBox);
     }
 
-    private EditBox newBox(int fieldY, String labelKey, String hintKey) {
+    private EditBox newBox(int fieldY, String labelKey, String hintKey, boolean secret) {
         EditBox box = new EditBox(Minecraft.getInstance().font, x0 + 8, fieldY + (FIELD_H - 8) / 2,
                 fieldW - 16, 8, Component.translatable(labelKey));
         box.setBordered(false);
-        box.setMaxLength(64);
+        box.setMaxLength(secret ? Credentials.PASS_MAX : Credentials.USER_MAX);
         box.setTextColor(textColor);
         box.setHint(Component.translatable(hintKey).withStyle(ChatFormatting.DARK_GRAY));
         box.setFormatter((text, offset) ->
-                FormattedCharSequence.forward(showPassword ? text : "*".repeat(text.length()), Style.EMPTY));
+                FormattedCharSequence.forward(secret && !showPassword ? "*".repeat(text.length()) : text, Style.EMPTY));
         return box;
     }
 
@@ -229,20 +242,37 @@ public class LoginScreen extends Screen {
 
     private void submit() {
         if (busy) return;
+        String user = userBox.getValue().trim();
         String pw = passBox.getValue();
-        if (pw.isEmpty()) {
+        if (user.isEmpty() || pw.isEmpty()) {
             status = Component.translatable("survivorauth.status.empty");
             return;
         }
         String confirm = registerMode ? confirmBox.getValue() : "";
-        if (registerMode && !pw.equals(confirm)) {
-            status = Component.translatable("survivorauth.status.mismatch");
-            return;
+        if (registerMode) {
+            // o servidor confere tudo de novo; aqui é só para avisar na hora
+            if (Credentials.checkUsername(user) != Credentials.OK) {
+                status = Component.translatable("survivorauth.status.userinvalid", Credentials.USER_MIN, Credentials.USER_MAX);
+                return;
+            }
+            int passError = Credentials.checkPassword(pw);
+            if (passError == AuthState.TOO_SHORT) {
+                status = Component.translatable("survivorauth.status.short", Credentials.PASS_MIN);
+                return;
+            }
+            if (passError != Credentials.OK) {
+                status = Component.translatable("survivorauth.status.weak");
+                return;
+            }
+            if (!pw.equals(confirm)) {
+                status = Component.translatable("survivorauth.status.mismatch");
+                return;
+            }
         }
         busy = true;
         status = Component.empty();
         refreshMain();
-        PacketDistributor.sendToServer(new AuthSubmitPayload(registerMode, pw, confirm));
+        PacketDistributor.sendToServer(new AuthSubmitPayload(registerMode, user, pw, confirm));
     }
 
     private void leave() {
@@ -277,6 +307,10 @@ public class LoginScreen extends Screen {
             }
             case AuthState.TOO_SHORT -> status = Component.translatable("survivorauth.status.short", arg);
             case AuthState.MISMATCH -> status = Component.translatable("survivorauth.status.mismatch");
+            case AuthState.USER_INVALID -> status = Component.translatable(
+                    "survivorauth.status.userinvalid", Credentials.USER_MIN, Credentials.USER_MAX);
+            case AuthState.USER_TAKEN -> status = Component.translatable("survivorauth.status.usertaken");
+            case AuthState.WEAK_PASSWORD -> status = Component.translatable("survivorauth.status.weak");
             case AuthState.LOCKED -> status = Component.translatable("survivorauth.status.locked", arg);
             case AuthState.BUSY -> status = Component.translatable("survivorauth.status.busy");
             default -> { }
@@ -338,6 +372,8 @@ public class LoginScreen extends Screen {
             drawWilderness(g, w, h);
         }
 
+        if (ClientConfig.APOCALYPSE.get()) Apocalypse.draw(g, w, h);
+
         // coluna escura à esquerda que se dissolve na cena (como o menu do DayZ)
         int fade = colW + 100;
         for (int x = 0; x < fade; x += 2) {
@@ -363,6 +399,7 @@ public class LoginScreen extends Screen {
         }
 
         // campos planos com sublinhado
+        drawField(g, f0Y, userBox != null && userBox.isFocused());
         drawField(g, f1Y, passBox != null && passBox.isFocused());
         if (registerMode) drawField(g, f2Y, confirmBox != null && confirmBox.isFocused());
     }
@@ -428,18 +465,23 @@ public class LoginScreen extends Screen {
         g.drawString(font, Component.translatable(
                 registerMode ? "survivorauth.subtitle.register" : "survivorauth.subtitle.login"), x0, subY, dim, false);
 
-        String name = Minecraft.getInstance().getUser().getName();
-        g.drawString(font, Component.translatable("survivorauth.id", name), x0, idY, textColor, false);
+        if (!tight) {
+            String name = Minecraft.getInstance().getUser().getName();
+            g.drawString(font, Component.translatable("survivorauth.id", name), x0, idY, textColor, false);
+        }
 
+        g.drawString(font, Component.translatable("survivorauth.label.username"), x0, l0Y, dim, false);
         g.drawString(font, Component.translatable("survivorauth.label.password"), x0, l1Y, dim, false);
         if (registerMode) {
             g.drawString(font, Component.translatable("survivorauth.label.confirm"), x0, l2Y, dim, false);
         }
 
         // mensagem de status (até 2 linhas)
-        List<FormattedCharSequence> lines = font.split(status, fieldW);
+        boolean help = registerMode && status.getString().isEmpty(); // sem erro: mostra as regras do cadastro
+        List<FormattedCharSequence> lines = font.split(
+                help ? Component.translatable("survivorauth.help.register") : status, fieldW);
         for (int i = 0; i < Math.min(2, lines.size()); i++) {
-            g.drawString(font, lines.get(i), x0, statusY + i * 10, 0xFFD9604A, false);
+            g.drawString(font, lines.get(i), x0, statusY + i * 10, help ? withAlpha(dim, 0xE0) : 0xFFD9604A, false);
         }
 
         // rodapé (esquerda) e contagem regressiva (direita), no canto da tela

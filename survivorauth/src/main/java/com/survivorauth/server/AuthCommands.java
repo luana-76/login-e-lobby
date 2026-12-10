@@ -12,31 +12,36 @@ import com.survivorauth.net.Team;
 
 public final class AuthCommands {
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
-        // /register <senha> <senha>
+        // /register <usuário> <senha> <senha>   (a senha tem símbolo: use aspas, ex.: "Abc@1234")
         dispatcher.register(Commands.literal("register")
-                .then(Commands.argument("password", StringArgumentType.word())
-                        .then(Commands.argument("confirm", StringArgumentType.word())
+                .then(Commands.argument("username", StringArgumentType.word())
+                        .then(Commands.argument("password", StringArgumentType.string())
+                                .then(Commands.argument("confirm", StringArgumentType.string())
+                                        .executes(ctx -> {
+                                            ServerPlayer p = ctx.getSource().getPlayerOrException();
+                                            AuthService.register(p,
+                                                    StringArgumentType.getString(ctx, "username"),
+                                                    StringArgumentType.getString(ctx, "password"),
+                                                    StringArgumentType.getString(ctx, "confirm"));
+                                            return 1;
+                                        })))));
+
+        // /login <usuário> <senha>
+        dispatcher.register(Commands.literal("login")
+                .then(Commands.argument("username", StringArgumentType.word())
+                        .then(Commands.argument("password", StringArgumentType.string())
                                 .executes(ctx -> {
                                     ServerPlayer p = ctx.getSource().getPlayerOrException();
-                                    AuthService.register(p,
-                                            StringArgumentType.getString(ctx, "password"),
-                                            StringArgumentType.getString(ctx, "confirm"));
+                                    AuthService.login(p,
+                                            StringArgumentType.getString(ctx, "username"),
+                                            StringArgumentType.getString(ctx, "password"));
                                     return 1;
                                 }))));
 
-        // /login <senha>
-        dispatcher.register(Commands.literal("login")
-                .then(Commands.argument("password", StringArgumentType.word())
-                        .executes(ctx -> {
-                            ServerPlayer p = ctx.getSource().getPlayerOrException();
-                            AuthService.login(p, StringArgumentType.getString(ctx, "password"));
-                            return 1;
-                        })));
-
         // /changepassword <atual> <nova>
         dispatcher.register(Commands.literal("changepassword")
-                .then(Commands.argument("current", StringArgumentType.word())
-                        .then(Commands.argument("new", StringArgumentType.word())
+                .then(Commands.argument("current", StringArgumentType.string())
+                        .then(Commands.argument("new", StringArgumentType.string())
                                 .executes(ctx -> {
                                     ServerPlayer p = ctx.getSource().getPlayerOrException();
                                     AuthService.changePassword(p,
@@ -66,7 +71,7 @@ public final class AuthCommands {
                             return 1;
                         })));
 
-        // Admin: /sauth unregister <nome> | /sauth resetteam <nome> | /sauth logout <jogador>
+        // Admin: /sauth unregister <usuário> | /sauth resetteam <usuário> | /sauth logout <jogador>
         dispatcher.register(Commands.literal("sauth")
                 .requires(src -> src.hasPermission(3))
                 .then(Commands.literal("unregister")

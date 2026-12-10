@@ -18,6 +18,7 @@ import com.mojang.logging.LogUtils;
 import com.survivorauth.config.ServerConfig;
 import com.survivorauth.net.AuthState;
 import com.survivorauth.net.AuthStatePayload;
+import com.survivorauth.net.Credentials;
 import com.survivorauth.net.Team;
 import com.survivorauth.net.TeamCountsPayload;
 
@@ -33,6 +34,8 @@ public final class AuthService {
     private static final Logger LOGGER = LogUtils.getLogger();
 
     private static final Map<UUID, Pending> PENDING = new ConcurrentHashMap<>();
+    /** Conta (nome de usuário em minúsculas) com a qual cada jogador online se identificou. */
+    private static final Map<UUID, String> ACCOUNT_OF = new ConcurrentHashMap<>();
     private static AccountStore store;
     private static ExecutorService executor;
 
@@ -63,6 +66,7 @@ public final class AuthService {
             return t;
         });
         PENDING.clear();
+        ACCOUNT_OF.clear();
         LoginAttempts.clear();
     }
 
@@ -71,6 +75,7 @@ public final class AuthService {
         executor = null;
         store = null;
         PENDING.clear();
+        ACCOUNT_OF.clear();
     }
 
     public static boolean isPending(Player player) {
@@ -95,6 +100,7 @@ public final class AuthService {
 
     public static void onLeave(UUID id) {
         PENDING.remove(id);
+        ACCOUNT_OF.remove(id);
     }
 
     private static void beginPending(ServerPlayer player) {
@@ -145,7 +151,7 @@ public final class AuthService {
     }
 
     private static void sendPrompt(ServerPlayer player, Pending pending, long now) {
-        boolean registered = store.has(player.getGameProfile().getName());
+        boolean registered = store.findKeyByPlayer(player.getGameProfile().getName()) != null;
         int secondsLeft = (int) Math.max(0, (pending.deadlineTick - now) / 20);
 
         if (pending.teamPhase) {
@@ -165,14 +171,17 @@ public final class AuthService {
                     registered ? AuthState.PROMPT_LOGIN : AuthState.PROMPT_REGISTER, 0, secondsLeft));
         } else {
             player.displayClientMessage(Msg.hint(registered), true);
-            if (pending.prompts == 0) player.sendSystemMessage(Msg.hint(registered));
+            if (pending.prompts == 0) {
+                player.sendSystemMessage(Msg.hint(registered));
+                if (!registered) player.sendSystemMessage(Msg.rules());
+            }
         }
         pending.prompts++;
     }
 
     // ------------------------------------------------------------------ ações
 
-    public static void login(ServerPlayer player, String password) {
+    public static void login(ServerPlayer player, String username, String password) {
         Pending pending = PENDING.get(player.getUUID());
         if (pending == null) {
             player.sendSystemMessage(Msg.alreadyLoggedIn());
@@ -186,27 +195,27 @@ public final class AuthService {
             send(player, AuthState.BUSY, 0, Msg.busy());
             return;
         }
-        AccountStore.Account account = store.get(player.getGameProfile().getName());
-        if (account == null) {
-            send(player, AuthState.PROMPT_REGISTER, 0, Msg.notRegistered());
-            return;
-        }
+        String key = username == null ? "" : AccountStore.key(username.trim());
+        AccountStore.Account account = key.isEmpty() ? null : store.get(key);
 
+        // usuário inexistente e senha errada dão a mesma resposta (e o mesmo tempo), para não revelar quem tem conta
         pending.busy = true;
         MinecraftServer server = player.getServer();
         UUID id = player.getUUID();
-        submit(server, () -> Passwords.verify(password, account), ok -> finishLogin(server, id, ok));
+        submit(server,
+                () -> account != null ? Passwords.verify(password, account) : Passwords.verifyDummy(password),
+                ok -> finishLogin(server, id, ok, account != null ? key : null));
     }
 
-    private static void finishLogin(MinecraftServer server, UUID id, Boolean ok) {
+    private static void finishLogin(MinecraftServer server, UUID id, Boolean ok, String key) {
         ServerPlayer player = server.getPlayerList().getPlayer(id);
         Pending pending = PENDING.get(id);
         if (player == null || pending == null) return;
         pending.busy = false;
 
-        if (Boolean.TRUE.equals(ok)) {
+        if (Boolean.TRUE.equals(ok) && key != null) {
             LoginAttempts.reset(ipOf(player));
-            completeAuth(server, player, pending, Msg.welcome(player.getGameProfile().getName()));
+            completeAuth(server, player, pending, key, Msg.welcome(displayName(key)));
             return;
         }
 
@@ -218,7 +227,7 @@ public final class AuthService {
         send(player, AuthState.WRONG_PASSWORD, left, Msg.wrongPassword(left));
     }
 
-    public static void register(ServerPlayer player, String password, String confirm) {
+    public static void register(ServerPlayer player, String username, String password, String confirm) {
         Pending pending = PENDING.get(player.getUUID());
         if (pending == null) {
             player.sendSystemMessage(Msg.alreadyLoggedIn());
@@ -232,14 +241,28 @@ public final class AuthService {
             send(player, AuthState.PROMPT_TEAM, 0, Msg.teamFirst());
             return;
         }
-        String name = player.getGameProfile().getName();
-        if (store.has(name)) {
+        String mcName = player.getGameProfile().getName();
+        if (store.findKeyByPlayer(mcName) != null) {
             send(player, AuthState.PROMPT_LOGIN, 0, Msg.alreadyRegistered());
             return;
         }
-        int min = ServerConfig.MIN_PASSWORD_LENGTH.get();
-        if (password.length() < min) {
-            send(player, AuthState.TOO_SHORT, min, Msg.tooShort(min));
+
+        String name = username == null ? "" : username.trim();
+        if (Credentials.checkUsername(name) != Credentials.OK) {
+            send(player, AuthState.USER_INVALID, Credentials.USER_MIN, Msg.userInvalid());
+            return;
+        }
+        if (store.has(name)) {
+            send(player, AuthState.USER_TAKEN, 0, Msg.userTaken());
+            return;
+        }
+        int passError = Credentials.checkPassword(password);
+        if (passError == AuthState.TOO_SHORT) {
+            send(player, AuthState.TOO_SHORT, Credentials.PASS_MIN, Msg.tooShort(Credentials.PASS_MIN));
+            return;
+        }
+        if (passError != Credentials.OK) {
+            send(player, AuthState.WEAK_PASSWORD, 0, Msg.weakPassword());
             return;
         }
         if (!password.equals(confirm)) {
@@ -251,10 +274,12 @@ public final class AuthService {
         int iterations = ServerConfig.HASH_ITERATIONS.get();
         MinecraftServer server = player.getServer();
         UUID id = player.getUUID();
-        submit(server, () -> Passwords.create(password, iterations), account -> finishRegister(server, id, name, account));
+        submit(server, () -> Passwords.create(password, iterations),
+                account -> finishRegister(server, id, name, mcName, account));
     }
 
-    private static void finishRegister(MinecraftServer server, UUID id, String name, AccountStore.Account account) {
+    private static void finishRegister(MinecraftServer server, UUID id, String name, String mcName,
+                                       AccountStore.Account account) {
         ServerPlayer player = server.getPlayerList().getPlayer(id);
         Pending pending = PENDING.get(id);
         if (player == null || pending == null) return;
@@ -264,8 +289,12 @@ public final class AuthService {
             send(player, AuthState.BUSY, 0, Msg.internalError());
             return;
         }
-        store.put(name, account);
-        completeAuth(server, player, pending, Msg.registered());
+        // confere de novo: outro jogador pode ter pegado o mesmo usuário enquanto a senha era processada
+        if (!store.putIfAbsent(name, account.withIdentity(name, AccountStore.key(mcName)))) {
+            send(player, AuthState.USER_TAKEN, 0, Msg.userTaken());
+            return;
+        }
+        completeAuth(server, player, pending, AccountStore.key(name), Msg.registered());
     }
 
     // ------------------------------------------------------------------ time
@@ -274,8 +303,10 @@ public final class AuthService {
      * Fim do login/registro. Se a conta ainda não tem time, o jogador continua "pendente"
      * (congelado) na fase de escolha do time; só depois de escolher ele cai no lobby.
      */
-    private static void completeAuth(MinecraftServer server, ServerPlayer player, Pending pending, Component doneMsg) {
-        AccountStore.Account account = store.get(player.getGameProfile().getName());
+    private static void completeAuth(MinecraftServer server, ServerPlayer player, Pending pending, String key,
+                                     Component doneMsg) {
+        ACCOUNT_OF.put(player.getUUID(), key);
+        AccountStore.Account account = store.get(key);
         Team team = account == null ? null : Team.byId(account.team());
 
         if (team == null) {
@@ -299,8 +330,9 @@ public final class AuthService {
      */
     public static void chooseTeam(ServerPlayer player, String teamId) {
         if (store == null) return;
-        String name = player.getGameProfile().getName();
-        AccountStore.Account account = store.get(name);
+        String key = ACCOUNT_OF.get(player.getUUID());
+        AccountStore.Account account = key == null ? null : store.get(key);
+        String name = key == null ? player.getGameProfile().getName() : displayName(key);
         Pending pending = PENDING.get(player.getUUID());
 
         // A seleção só é aceita enquanto o servidor estiver aguardando a escolha
@@ -331,7 +363,7 @@ public final class AuthService {
             return;
         }
 
-        store.put(name, account.withTeam(team.id));
+        store.put(key, account.withTeam(team.id));
         PENDING.remove(player.getUUID());
         send(player, AuthState.SUCCESS, team.wire(), null);
         player.sendSystemMessage(Msg.teamChosen(name, label(team)));
@@ -341,7 +373,8 @@ public final class AuthService {
     /** Time atual do jogador (null se ainda não escolheu). */
     public static Team teamOf(ServerPlayer player) {
         if (store == null) return null;
-        AccountStore.Account account = store.get(player.getGameProfile().getName());
+        String key = ACCOUNT_OF.get(player.getUUID());
+        AccountStore.Account account = key == null ? null : store.get(key);
         return account == null ? null : Team.byId(account.team());
     }
 
@@ -355,7 +388,7 @@ public final class AuthService {
         AccountStore.Account account = store.get(name);
         if (account == null) return false;
         store.put(name, account.withTeam(null));
-        ServerPlayer online = server.getPlayerList().getPlayerByName(name);
+        ServerPlayer online = onlinePlayerOf(server, name);
         if (online != null && !isPending(online)) {
             beginPending(online);
             PENDING.get(online.getUUID()).teamPhase = true; // pula o login, vai direto pra escolha
@@ -368,15 +401,19 @@ public final class AuthService {
             player.sendSystemMessage(Msg.notLoggedIn());
             return;
         }
-        String name = player.getGameProfile().getName();
-        AccountStore.Account account = store == null ? null : store.get(name);
+        String key = ACCOUNT_OF.get(player.getUUID());
+        AccountStore.Account account = store == null || key == null ? null : store.get(key);
         if (account == null) {
             player.sendSystemMessage(Msg.notRegistered());
             return;
         }
-        int min = ServerConfig.MIN_PASSWORD_LENGTH.get();
-        if (newPassword.length() < min) {
-            player.sendSystemMessage(Msg.tooShort(min));
+        int passError = Credentials.checkPassword(newPassword);
+        if (passError == AuthState.TOO_SHORT) {
+            player.sendSystemMessage(Msg.tooShort(Credentials.PASS_MIN));
+            return;
+        }
+        if (passError != Credentials.OK) {
+            player.sendSystemMessage(Msg.weakPassword());
             return;
         }
         int iterations = ServerConfig.HASH_ITERATIONS.get();
@@ -385,6 +422,7 @@ public final class AuthService {
         submit(server,
                 () -> Passwords.verify(oldPassword, account)
                         ? Passwords.create(newPassword, iterations).withTeam(account.team())
+                                .withIdentity(account.username(), account.player())
                         : null,
                 updated -> {
                     ServerPlayer p = server.getPlayerList().getPlayer(id);
@@ -392,7 +430,7 @@ public final class AuthService {
                     if (updated == null) {
                         p.sendSystemMessage(Msg.wrongCurrent());
                     } else {
-                        store.put(name, updated);
+                        store.put(key, updated);
                         p.sendSystemMessage(Msg.passwordChanged());
                     }
                 });
@@ -403,18 +441,38 @@ public final class AuthService {
     /** Remove a conta. Se o jogador estiver online, ele volta a ser pedido para registrar. Retorna true se existia. */
     public static boolean unregister(MinecraftServer server, String name) {
         if (store == null) return false;
+        ServerPlayer online = onlinePlayerOf(server, name);
         boolean removed = store.remove(name);
-        ServerPlayer online = server.getPlayerList().getPlayerByName(name);
-        if (removed && online != null && !isPending(online)) beginPending(online);
+        if (removed && online != null) {
+            ACCOUNT_OF.remove(online.getUUID());
+            if (!isPending(online)) beginPending(online);
+        }
         return removed;
     }
 
     /** Obriga um jogador online a se identificar de novo, sem expulsar. */
     public static void forceLogout(ServerPlayer player) {
-        if (store != null && !isPending(player)) beginPending(player);
+        if (store == null) return;
+        ACCOUNT_OF.remove(player.getUUID());
+        if (!isPending(player)) beginPending(player);
     }
 
     // ------------------------------------------------------------------ utilitários
+
+    /** Nome de usuário como foi digitado no cadastro (contas antigas: o próprio nome). */
+    private static String displayName(String key) {
+        AccountStore.Account account = store == null ? null : store.get(key);
+        return account != null && account.username() != null ? account.username() : key;
+    }
+
+    /** Jogador online que está usando essa conta, ou null. */
+    private static ServerPlayer onlinePlayerOf(MinecraftServer server, String username) {
+        String key = AccountStore.key(username);
+        for (Map.Entry<UUID, String> e : ACCOUNT_OF.entrySet()) {
+            if (e.getValue().equals(key)) return server.getPlayerList().getPlayer(e.getKey());
+        }
+        return null;
+    }
 
     private static boolean hasMod(ServerPlayer player) {
         return player.connection.hasChannel(AuthStatePayload.TYPE);

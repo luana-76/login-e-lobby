@@ -91,6 +91,11 @@ final class ShopData {
     /** Base + roupas e acessórios (ShopCatalog). */
     static final List<Item> ITEMS = Stream.concat(BASE.stream(), ShopCatalog.ITEMS.stream()).toList();
 
+    static Item byId(String id) {
+        for (Item it : ITEMS) if (it.id().equals(id)) return it;
+        return null;
+    }
+
     static boolean owns(Item it) {
         return OWNED.contains(it.id());
     }

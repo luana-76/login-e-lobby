@@ -9,7 +9,6 @@ public final class ServerConfig {
     public static final ModConfigSpec SPEC;
     public static final ModConfigSpec.EnumValue<RequireLogin> REQUIRE_LOGIN;
     public static final ModConfigSpec.IntValue LOGIN_TIMEOUT_SECONDS;
-    public static final ModConfigSpec.IntValue MIN_PASSWORD_LENGTH;
     public static final ModConfigSpec.IntValue HASH_ITERATIONS;
     public static final ModConfigSpec.IntValue MAX_ATTEMPTS;
     public static final ModConfigSpec.IntValue LOCKOUT_MINUTES;
@@ -26,10 +25,6 @@ public final class ServerConfig {
         LOGIN_TIMEOUT_SECONDS = b
                 .comment("Segundos que o jogador tem para entrar/registrar antes de ser expulso.")
                 .defineInRange("loginTimeoutSeconds", 90, 10, 600);
-
-        MIN_PASSWORD_LENGTH = b
-                .comment("Tamanho mínimo da senha.")
-                .defineInRange("minPasswordLength", 6, 1, 64);
 
         HASH_ITERATIONS = b
                 .comment("Iterações do PBKDF2 para NOVAS senhas (mais = mais seguro e mais lento).")

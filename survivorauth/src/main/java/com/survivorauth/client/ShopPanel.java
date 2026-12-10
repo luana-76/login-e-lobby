@@ -194,7 +194,7 @@ final class ShopPanel {
     }
 
     /** Ícones simples feitos com retângulos (11x11). */
-    private void classIcon(GuiGraphics g, int i, int cx, int y, int c) {
+    static void classIcon(GuiGraphics g, int i, int cx, int y, int c) {
         switch (i) {
             case 0 -> { // fuzil
                 g.fill(cx - 6, y + 3, cx + 6, y + 5, c);
@@ -238,7 +238,7 @@ final class ShopPanel {
             g.drawString(font, Component.translatable("survivorauth.shop.empty"), px, gridTop + 6, dim, false);
             return;
         }
-        g.enableScissor(px, gridTop, px + pw, gridBottom);
+        Scenery.scissor(g, px, gridTop, px + pw, gridBottom);
         for (int i = 0; i < visible.size(); i++) {
             int[] r = cardAt(i);
             if (r[1] + r[3] <= gridTop || r[1] >= gridBottom) continue;
@@ -337,7 +337,7 @@ final class ShopPanel {
 
     // ------------------------------------------------------------------ imagens
 
-    private void drawItemImage(GuiGraphics g, ShopData.Item it, int x, int y, int w, int h) {
+    void drawItemImage(GuiGraphics g, ShopData.Item it, int x, int y, int w, int h) {
         Scenery.Tex t = tex.get(it.id());
         if (t != null) {
             Scenery.drawContain(g, t, x, y, w, h);

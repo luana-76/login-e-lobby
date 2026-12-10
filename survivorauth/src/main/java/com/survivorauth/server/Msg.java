@@ -23,8 +23,13 @@ public final class Msg {
     // --- dicas para jogadores sem o mod no cliente ---
     public static Component hint(boolean registered) {
         return registered
-                ? gray("Identifique-se: /login <senha>")
-                : gray("Registre-se: /register <senha> <senha>");
+                ? gray("Identifique-se: /login <usuário> <senha>")
+                : gray("Registre-se: /register <usuário> \"<senha>\" \"<senha>\"");
+    }
+
+    public static Component rules() {
+        return gray("Usuário: 5 a 16 caracteres (letras, números e _). "
+                + "Senha: mínimo 8, com maiúscula, minúscula, número e caractere especial. Use aspas na senha.");
     }
 
     // --- sucesso ---
@@ -70,11 +75,23 @@ public final class Msg {
 
     // --- erros ---
     public static Component wrongPassword(int left) {
-        return red("Senha incorreta. Tentativas restantes: " + left);
+        return red("Usuário ou senha incorretos. Tentativas restantes: " + left);
     }
 
     public static Component tooShort(int min) {
         return red("Senha muito curta (mínimo " + min + " caracteres).");
+    }
+
+    public static Component weakPassword() {
+        return red("Senha fraca: use maiúscula, minúscula, número e caractere especial, sem espaços.");
+    }
+
+    public static Component userInvalid() {
+        return red("Usuário inválido: de 5 a 16 caracteres, só letras (sem acento), números e _.");
+    }
+
+    public static Component userTaken() {
+        return red("Este nome de usuário já existe. Escolha outro.");
     }
 
     public static Component mismatch() {
@@ -82,11 +99,11 @@ public final class Msg {
     }
 
     public static Component alreadyRegistered() {
-        return red("Este nome já está registrado. Use /login <senha>.");
+        return red("Você já tem uma conta. Use /login <usuário> <senha>.");
     }
 
     public static Component notRegistered() {
-        return red("Este nome ainda não está registrado. Use /register <senha> <senha>.");
+        return red("Conta não encontrada. Use /register <usuário> \"<senha>\" \"<senha>\".");
     }
 
     public static Component alreadyLoggedIn() {

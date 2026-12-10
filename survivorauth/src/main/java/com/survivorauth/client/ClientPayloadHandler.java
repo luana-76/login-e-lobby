@@ -3,6 +3,8 @@ package com.survivorauth.client;
 import com.survivorauth.config.ClientConfig;
 import com.survivorauth.net.AuthState;
 import com.survivorauth.net.AuthStatePayload;
+import com.survivorauth.net.ClanStatePayload;
+import com.survivorauth.net.RankingPayload;
 import com.survivorauth.net.Team;
 import com.survivorauth.net.TeamCountsPayload;
 
@@ -20,6 +22,14 @@ public final class ClientPayloadHandler {
             Minecraft mc = Minecraft.getInstance();
             if (mc.screen instanceof TeamSelectScreen screen) screen.applyCounts();
         });
+    }
+
+    public static void handleClan(ClanStatePayload payload, IPayloadContext ctx) {
+        ctx.enqueueWork(() -> ClanData.apply(payload.json()));
+    }
+
+    public static void handleRanking(RankingPayload payload, IPayloadContext ctx) {
+        ctx.enqueueWork(() -> StatsPanel.setRanking(payload.entries()));
     }
 
     public static void handleState(AuthStatePayload payload, IPayloadContext ctx) {

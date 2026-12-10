@@ -19,10 +19,24 @@ import com.mojang.logging.LogUtils;
 
 /** Contas salvas em <mundo>/survivorauth/accounts.json (nunca contém a senha, só o hash). */
 public final class AccountStore {
-    /** team = id do time ("leste"...). null = ainda não escolheu (contas antigas também ficam null). */
-    public record Account(String salt, String hash, int iterations, long created, String team) {
+    /**
+     * team = id do time ("leste"...). null = ainda não escolheu (contas antigas também ficam null).
+     * username = nome de usuário como foi digitado (a chave do arquivo é ele em minúsculas).
+     * player = nome do jogador no Minecraft que criou a conta (minúsculo); null em contas antigas,
+     * que eram identificadas pelo próprio nome do jogador.
+     */
+    public record Account(String salt, String hash, int iterations, long created, String team,
+                          String username, String player) {
+        public Account(String salt, String hash, int iterations, long created, String team) {
+            this(salt, hash, iterations, created, team, null, null);
+        }
+
         public Account withTeam(String newTeam) {
-            return new Account(salt, hash, iterations, created, newTeam);
+            return new Account(salt, hash, iterations, created, newTeam, username, player);
+        }
+
+        public Account withIdentity(String newUsername, String newPlayer) {
+            return new Account(salt, hash, iterations, created, team, newUsername, newPlayer);
         }
     }
 
@@ -38,7 +52,7 @@ public final class AccountStore {
         load();
     }
 
-    private static String key(String name) {
+    public static String key(String name) {
         return name.toLowerCase(Locale.ROOT);
     }
 
@@ -53,6 +67,24 @@ public final class AccountStore {
     public void put(String name, Account account) {
         accounts.put(key(name), account);
         save();
+    }
+
+    /** Cria a conta só se o nome de usuário ainda estiver livre. Retorna false se já existe. */
+    public synchronized boolean putIfAbsent(String name, Account account) {
+        if (accounts.putIfAbsent(key(name), account) != null) return false;
+        save();
+        return true;
+    }
+
+    /** Chave da conta criada por este jogador do Minecraft (ou conta antiga com o nome dele). null = não tem conta. */
+    public String findKeyByPlayer(String playerName) {
+        String k = key(playerName);
+        for (Map.Entry<String, Account> e : accounts.entrySet()) {
+            Account a = e.getValue();
+            if (a != null && k.equals(a.player())) return e.getKey();
+        }
+        Account legacy = accounts.get(k);
+        return legacy != null && legacy.player() == null ? k : null;
     }
 
     public boolean remove(String name) {
